@@ -82,7 +82,7 @@ in {
           description = "Crowdstrike Falcon Sensor";
           unitConfig.DefaultDependencies = false;
           after = [ "local-fs.target" "systemd-tmpfiles-setup.service" ];
-          requiresMountsFor = [ "/opt" "/var" ];
+          # requiresMountsFor = [ "/opt" "/var" ];
           conflicts = [ "shutdown.target" ];
           before = [ "sysinit.target" "shutdown.target" ];
           serviceConfig = {
