@@ -1,6 +1,6 @@
 # crowdstrike-falcon-nix
 
-Nix flake + NixOS module to install and run the Crowdstrike Falcon sensor from a **local** `.deb` package.
+Nix flake (and plain `configuration.nix`) + NixOS module to install and run the Crowdstrike Falcon sensor from a **local** `.deb` package.
 
 The module's systemd service configures the sensor (CID, APH, grouping tags) via `falconctl` in `ExecStartPre` before launching `falcond`.
 
@@ -99,9 +99,56 @@ The persistent state (config store, logs, etc.) lives in the real filesystem und
 
 Falcon sensors only support a specific set of kernels. If your running kernel is not on the list the sensor will usually start but enter Reduced Functionality Mode (RFM). Use the `kernelPackages` option or ensure your kernel is supported. `falcon-kernel-check` (from the package) can be useful for diagnostics.
 
-## Non-NixOS usage
+## Usage from a plain configuration.nix (no flakes)
 
-You can still `nix build .#falcon-sensor` (on a matching architecture) and then manually run the wrapped `falconctl` / manage your own service unit. The module is the recommended path for NixOS.
+The module and overlay are fully usable without flakes (e.g. classic NixOS setups using `configuration.nix`, channels, or manual `NIX_PATH` imports).
+
+Add something like this to your `configuration.nix`:
+
+```nix
+{ config, pkgs, ... }:
+
+let
+  # Adjust the path to wherever you keep (or fetch) this repository.
+  # Common options: a sibling directory, /etc/nixos/crowdstrike-falcon-nix,
+  # or a tarball fetch.
+  falcon = import /etc/nixos/crowdstrike-falcon-nix { };
+in
+{
+  imports = [
+    falcon.nixosModule
+  ];
+
+  services.falcon-sensor = {
+    enable = true;
+
+    # Required
+    cid = "ABCD1234-5678-90EF-GHIJ-KLMNOPQRSTUV";
+
+    # Optional
+    aph = "proxy.corp.example.com";
+    tags = [
+      "datacenter:us-east"
+      "role:web"
+      "env:prod"
+    ];
+    # kernelPackages = ...;  # see the option docs
+  };
+
+  # The packages are also available if you want them explicitly:
+  # environment.systemPackages = [ falcon.falcon-sensor ];
+}
+```
+
+Because `nixosModule` (the pre-applied module) injects the overlay itself when `enable = true`, you normally do **not** need a separate `nixpkgs.overlays = [ falcon.overlay ];` line.
+
+After `nixos-rebuild switch`, the same `systemctl status`, `falconctl -g ...` commands as in the flake example apply.
+
+Both the `amd64` and `arm64` example `.debs` live in the directory; the code references the amd64 one by default.
+
+## Non-NixOS / package-only usage
+
+You can still `nix build .#falcon-sensor` (on a matching architecture) and then manually run the wrapped `falconctl` / manage your own service unit. The module (shown above) is the recommended path for NixOS.
 
 ## License / notes
 
